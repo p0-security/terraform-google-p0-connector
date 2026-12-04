@@ -10,7 +10,7 @@ terraform {
 
 locals {
   service_image_digests = {
-    cloudsql = "sha-49c310f@sha256:cdcbcbd778fbc752cc3144fff665f569f0d56bfb4b4e104e9d88a0b33b37f5c9"
+    cloudsql = "sha-dcc9ac9@sha256:00623b31a52a8b26c229ea374cceae7253b4e4037056a8e4e5434fe925387a99"
   }
 
   image = coalesce(
