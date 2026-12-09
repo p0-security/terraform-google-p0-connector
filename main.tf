@@ -2,7 +2,7 @@ terraform {
   required_providers {
     google = {
       source  = "hashicorp/google"
-      version = "~> 6.0"
+      version = ">= 6.0, < 8.0"
     }
   }
 }
@@ -82,5 +82,15 @@ resource "google_cloud_run_v2_service_iam_member" "invoker" {
   location = var.region
   name     = google_cloud_run_v2_service.connector.name
   role     = "roles/run.invoker"
+  member   = "serviceAccount:${var.invoker_service_account_email}"
+}
+
+# Grant the P0 principal read access to the connector, so P0 can look up its
+# invocation URL when it installs.
+resource "google_cloud_run_v2_service_iam_member" "viewer" {
+  project  = var.project_id
+  location = var.region
+  name     = google_cloud_run_v2_service.connector.name
+  role     = "roles/run.viewer"
   member   = "serviceAccount:${var.invoker_service_account_email}"
 }

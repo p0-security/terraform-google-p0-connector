@@ -20,7 +20,8 @@ The module creates:
 - a dedicated service account for the Cloud Run service to run as,
 - the Cloud Run v2 service, running the pinned upstream `p0security/p0-connector-<service>` image,
   with direct VPC egress into the network and subnetwork you specify,
-- a `roles/run.invoker` binding for the P0 service account that calls the connector.
+- `roles/run.invoker` and `roles/run.viewer` bindings for the P0 service account that calls the
+  connector. P0 uses the viewer role to read the connector's invocation URL when it installs.
 
 The module does **not** grant the connector access to the connected service. That is a post-apply
 step — see [After apply](#after-apply).
@@ -29,7 +30,7 @@ step — see [After apply](#after-apply).
 
 | Name | Version |
 | ---- | ------- |
-| `hashicorp/google` | `~> 6.0` |
+| `hashicorp/google` | `>= 6.0, < 8.0` |
 
 ## Prerequisites
 
@@ -51,7 +52,7 @@ step — see [After apply](#after-apply).
 ```hcl
 module "p0_connector" {
   source  = "p0-security/p0-connector/google"
-  version = "~> 0.0.3"
+  version = "~> 0.3.0"
 
   project_id = "my-project"
   service    = "cloudsql"
@@ -91,6 +92,28 @@ Two steps are required after `terraform apply`, neither of which this module per
 
 2. **Hand the `service_uri` output back to P0.** This is the HTTPS URL P0 invokes the connector at.
 
+## Upgrading
+
+### To 0.3.0
+
+The module now grants `roles/run.viewer` on the connector to `invoker_service_account_email`.
+Earlier versions didn't, so you may have declared that binding yourself next to the module.
+If you did, delete your resource and add a `moved` block in the same change, so Terraform hands
+the existing binding to the module instead of deleting and recreating it:
+
+```hcl
+moved {
+  from = google_cloud_run_v2_service_iam_member.p0_connector_viewer
+  to   = module.p0_connector.google_cloud_run_v2_service_iam_member.viewer
+}
+```
+
+Replace `p0_connector_viewer` with the name of your resource and `p0_connector` with the name of
+your module block. If you keep your own resource instead, both manage the same IAM binding, and
+removing either one later deletes the binding for both.
+
+Version 0.3.0 also accepts version 7 of the `hashicorp/google` provider.
+
 ## Inputs
 
 | Name | Description | Type | Default | Required |
@@ -101,7 +124,7 @@ Two steps are required after `terraform apply`, neither of which this module per
 | `vpc_network` | Self link or name of the VPC network the connector egresses into to reach private services (e.g. Cloud SQL PSC endpoints). | `string` | n/a | yes |
 | `vpc_subnetwork` | Self link or name of the subnetwork used for the connector's direct VPC egress. Must be in `var.region`. | `string` | n/a | yes |
 | `connector_service_account_name` | Account ID of the service account to create for the Cloud Run service to run as. Must be an account ID (e.g. `my-connector`), not a full service account email. | `string` | n/a | yes |
-| `invoker_service_account_email` | Email of the P0 service account that invokes the connector. Granted `roles/run.invoker` on the connector, and passed to the connector as `INVOKER_SA_EMAIL`. | `string` | n/a | yes |
+| `invoker_service_account_email` | Email of the P0 service account that invokes the connector. Granted `roles/run.invoker` and `roles/run.viewer` on the connector, and passed to the connector as `INVOKER_SA_EMAIL`. | `string` | n/a | yes |
 | `connector_name` | Name for the Cloud Run service. Used as the connector's resource name (analogous to the AWS `connector_arn`). Must be a valid Cloud Run service name (lowercase, digits, hyphens). | `string` | `"p0-connector"` | no |
 | `domain_allow_pattern` | Regex pattern of email domains allowed to be granted access via the connector, e.g. `".*@example[.]com$"`. Passed to the connector as `DOMAIN_ALLOW_PATTERN`. If `null`, all domains are allowed. | `string` | `null` | no |
 | `image` | Override for the connector container image. Defaults to the pinned upstream `p0security` image for `var.service`. | `string` | `null` | no |
@@ -126,6 +149,8 @@ instead, in layers:
 1. **IAM.** `roles/run.invoker` on the connector is granted only to
    `invoker_service_account_email`. Cloud Run rejects unauthenticated requests, and requests bearing
    an identity token for any other principal, before they reach the container.
+   The same account is granted `roles/run.viewer`, which lets it read the service's
+   configuration, including its URL, but not invoke or change it.
 
 2. **In-connector OIDC check.** The same email is passed to the container as `INVOKER_SA_EMAIL`. The
    connector verifies the caller's OIDC token against it on every request, so a request must be
