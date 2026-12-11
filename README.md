@@ -30,7 +30,7 @@ step — see [After apply](#after-apply).
 
 | Name | Version |
 | ---- | ------- |
-| `hashicorp/google` | `>= 6.0, < 8.0` |
+| `hashicorp/google` | `~> 6.0` |
 
 ## Prerequisites
 
@@ -111,8 +111,6 @@ moved {
 Replace `p0_connector_viewer` with the name of your resource and `p0_connector` with the name of
 your module block. If you keep your own resource instead, both manage the same IAM binding, and
 removing either one later deletes the binding for both.
-
-Version 0.3.0 also accepts version 7 of the `hashicorp/google` provider.
 
 ## Inputs
 
