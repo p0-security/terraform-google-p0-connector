@@ -45,7 +45,7 @@ variable "connector_service_account_name" {
 }
 
 variable "invoker_service_account_email" {
-  description = "Email of the P0 service account that invokes the connector. Granted roles/run.invoker on the connector, and passed to the connector as INVOKER_SA_EMAIL"
+  description = "Email of the P0 service account that invokes the connector. Granted roles/run.invoker and roles/run.viewer on the connector, and passed to the connector as INVOKER_SA_EMAIL"
   type        = string
 }
 
